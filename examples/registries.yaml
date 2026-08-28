@@ -1,0 +1,13 @@
+mirrors:
+  "docker.io":
+    endpoint:
+      - "https://docker.mystack.dpdns.org"
+  "registry.k8s.io":
+    endpoint:
+      - "https://k8s.mystack.dpdns.org"
+  "ghcr.io":
+    endpoint:
+      - "https://ghcr.mystack.dpdns.org"
+  "quay.io":
+    endpoint:
+      - "https://quay.mystack.dpdns.org"

@@ -1,0 +1,8 @@
+.wrangler/
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+ssh-github-via-aws.conf
+git-ssh-via-aws.cmd
