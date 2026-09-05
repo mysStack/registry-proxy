@@ -6,6 +6,8 @@ const REGISTRY_MAP = {
   "k8s.mystack.dpdns.org": {
     upstream: "registry.k8s.io",
     auth: "https://registry.k8s.io/token",
+    // Kubernetes public images are anonymous; avoid an unnecessary Docker login prompt.
+    anonymous: true,
   },
   "ghcr.mystack.dpdns.org": {
     upstream: "ghcr.io",
@@ -63,6 +65,21 @@ async function handleRegistry(request, url, config) {
       ].join("\n"),
       { headers: { "content-type": "text/plain; charset=utf-8" } }
     );
+  }
+
+  // registry.k8s.io challenges /v2/ with a Bearer realm even for public images.
+  // Reply as an anonymous Registry so Docker continues to manifest/blob requests
+  // without opening an interactive Docker Hub login prompt.
+  if (
+    config.anonymous &&
+    (url.pathname === "/v2/" || url.pathname === "/v2")
+  ) {
+    return new Response(null, {
+      status: 200,
+      headers: {
+        "docker-distribution-api-version": "registry/2.0",
+      },
+    });
   }
 
   if (url.pathname === "/token") {
