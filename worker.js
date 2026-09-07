@@ -2,6 +2,7 @@ const REGISTRY_MAP = {
   "docker.mystack.dpdns.org": {
     upstream: "registry-1.docker.io",
     auth: "https://auth.docker.io/token",
+    dockerHub: true,
   },
   "k8s.mystack.dpdns.org": {
     upstream: "registry.k8s.io",
@@ -25,13 +26,13 @@ const HTTP_PROXY_MAP = {
 };
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     try {
       const url = new URL(request.url);
       const host = url.hostname;
 
       if (REGISTRY_MAP[host]) {
-        return handleRegistry(request, url, REGISTRY_MAP[host]);
+        return handleRegistry(request, url, REGISTRY_MAP[host], env);
       }
       if (HTTP_PROXY_MAP[host]) {
         return handleHttpProxy(request, url, HTTP_PROXY_MAP[host]);
@@ -53,7 +54,7 @@ export default {
   },
 };
 
-async function handleRegistry(request, url, config) {
+async function handleRegistry(request, url, config, env) {
   if (url.pathname === "/") {
     return new Response(
       [
@@ -83,7 +84,7 @@ async function handleRegistry(request, url, config) {
   }
 
   if (url.pathname === "/token") {
-    return handleRegistryToken(request, url, config);
+    return handleRegistryToken(request, url, config, env);
   }
 
   const target = new URL(url.toString());
@@ -118,7 +119,7 @@ async function handleRegistry(request, url, config) {
   return rewriteRegistryResponse(response, url.origin);
 }
 
-async function handleRegistryToken(request, url, config) {
+async function handleRegistryToken(request, url, config, env) {
   if (!config.auth) {
     return new Response("Authentication endpoint not configured", {
       status: 404,
@@ -130,6 +131,18 @@ async function handleRegistryToken(request, url, config) {
 
   const headers = new Headers(request.headers);
   headers.delete("host");
+
+  if (
+    config.dockerHub &&
+    !headers.has("authorization") &&
+    env.DOCKER_HUB_USERNAME &&
+    env.DOCKER_HUB_PAT
+  ) {
+    headers.set(
+      "authorization",
+      "Basic " + btoa(env.DOCKER_HUB_USERNAME + ":" + env.DOCKER_HUB_PAT)
+    );
+  }
 
   const response = await fetch(target, {
     method: request.method,
