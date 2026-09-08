@@ -63,3 +63,48 @@ test("Docker Hub token requests stay anonymous when Worker credentials are absen
     globalThis.fetch = originalFetch;
   }
 });
+
+test("GitHub Pages Helm proxy maps an owner-prefixed chart path", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+
+  globalThis.fetch = async (target, options) => {
+    requests.push({ target: target.toString(), headers: new Headers(options.headers) });
+    return new Response("apiVersion: v1", { status: 200 });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request(
+        "https://helm.mystack.dpdns.org/argoproj/argo-helm/index.yaml",
+        {
+          headers: {
+            authorization: "Basic should-not-leave-the-proxy",
+            cookie: "session=should-not-leave-the-proxy",
+          },
+        }
+      ),
+      {}
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(requests.length, 1);
+    assert.equal(
+      requests[0].target,
+      "https://argoproj.github.io/argo-helm/index.yaml"
+    );
+    assert.equal(requests[0].headers.get("authorization"), null);
+    assert.equal(requests[0].headers.get("cookie"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub Pages Helm proxy rejects an invalid owner", async () => {
+  const response = await worker.fetch(
+    new Request("https://helm.mystack.dpdns.org/argo_proj/argo-helm/index.yaml"),
+    {}
+  );
+
+  assert.equal(response.status, 400);
+});

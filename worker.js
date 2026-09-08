@@ -25,6 +25,8 @@ const HTTP_PROXY_MAP = {
   "raw.mystack.dpdns.org": "raw.githubusercontent.com",
 };
 
+const GITHUB_PAGES_PROXY_HOST = "helm.mystack.dpdns.org";
+
 export default {
   async fetch(request, env) {
     try {
@@ -36,6 +38,9 @@ export default {
       }
       if (HTTP_PROXY_MAP[host]) {
         return handleHttpProxy(request, url, HTTP_PROXY_MAP[host]);
+      }
+      if (host === GITHUB_PAGES_PROXY_HOST) {
+        return handleGitHubPagesProxy(request, url);
       }
 
       return new Response(
@@ -247,6 +252,48 @@ async function handleHttpProxy(request, url, upstreamHost) {
   return copyResponse(response);
 }
 
+async function handleGitHubPagesProxy(request, url) {
+  const [, owner, ...path] = url.pathname.split("/");
+
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner || "")) {
+    return new Response("Invalid GitHub Pages owner", { status: 400 });
+  }
+
+  const target = new URL(url.toString());
+  target.protocol = "https:";
+  target.hostname = owner.toLowerCase() + ".github.io";
+  target.pathname = "/" + path.join("/");
+  target.port = "";
+
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.delete("authorization");
+  headers.delete("cookie");
+
+  const response = await fetch(target, {
+    method: request.method,
+    headers,
+    body: request.method === "GET" || request.method === "HEAD"
+      ? undefined
+      : request.body,
+    redirect: "manual",
+  });
+
+  if (
+    response.status >= 300 &&
+    response.status < 400 &&
+    response.headers.has("location")
+  ) {
+    return fetchGitHubPagesRedirect(
+      request,
+      response.headers.get("location"),
+      target
+    );
+  }
+
+  return copyResponse(response);
+}
+
 async function fetchHttpRedirect(request, location, previousUrl) {
   let target;
   try {
@@ -262,6 +309,31 @@ async function fetchHttpRedirect(request, location, previousUrl) {
     headers.delete("authorization");
     headers.delete("cookie");
   }
+
+  const response = await fetch(target, {
+    method: request.method,
+    headers,
+    body: request.method === "GET" || request.method === "HEAD"
+      ? undefined
+      : request.body,
+    redirect: "follow",
+  });
+
+  return copyResponse(response);
+}
+
+async function fetchGitHubPagesRedirect(request, location, previousUrl) {
+  let target;
+  try {
+    target = new URL(location, previousUrl);
+  } catch {
+    return new Response("Invalid redirect", { status: 502 });
+  }
+
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.delete("authorization");
+  headers.delete("cookie");
 
   const response = await fetch(target, {
     method: request.method,
