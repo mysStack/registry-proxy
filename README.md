@@ -14,6 +14,7 @@ Cloudflare Worker proxy for Docker Hub, Kubernetes Registry, GHCR, Quay, and Git
 | Quay | quay.mystack.dpdns.org | quay.io |
 | GitHub Release/source download | github.mystack.dpdns.org | github.com |
 | GitHub raw files | raw.mystack.dpdns.org | raw.githubusercontent.com |
+| GitHub Pages Helm repositories | helm.mystack.dpdns.org | `<owner>.github.io` |
 
 ## Pull Docker/OCI images
 
@@ -85,9 +86,9 @@ Restart K3s:
 
 Use the proxy root URL only; do not append /v2/. Workload manifests can retain upstream names such as registry.k8s.io/pause:3.10. Endpoint fallback differs by K3s/containerd version, so verify it when direct upstream access must be prohibited.
 
-## Helm OCI charts
+## Helm charts
 
-Only Helm OCI charts are supported. Traditional HTTPS Helm repositories based on index.yaml and tgz are outside this proxy's scope.
+### OCI charts
 
     # Docker Hub OCI chart
     helm pull oci://docker.mystack.dpdns.org/bitnamicharts/nginx
@@ -100,6 +101,30 @@ Only Helm OCI charts are supported. Traditional HTTPS Helm repositories based on
       --namespace kube-system
 
 A 403 for ghcr.mystack.dpdns.org/cilium/charts/cilium normally means the upstream path is incorrect or not public. Use quay.io/cilium/charts/cilium for Cilium.
+
+### Traditional Helm repositories on GitHub Pages
+
+Public Helm repositories hosted at `<owner>.github.io` are available through this URL format:
+
+    https://helm.mystack.dpdns.org/<owner>/<repository-path>
+
+The owner is the GitHub user or organization. Relative `.tgz` URLs in `index.yaml` continue to work through the proxy.
+
+    # Original: https://argoproj.github.io/argo-helm
+    helm repo add argo https://helm.mystack.dpdns.org/argoproj/argo-helm
+    helm repo update
+    helm search repo argo
+
+    helm upgrade --install argocd argo/argo-cd \
+      --namespace argocd \
+      --create-namespace
+
+Another example:
+
+    # Original: https://jetstack.github.io/charts
+    helm repo add jetstack https://helm.mystack.dpdns.org/jetstack/charts
+
+This endpoint intentionally supports GitHub Pages only; it is not a general-purpose HTTP proxy.
 
 ## GitHub downloads
 
