@@ -139,7 +139,6 @@ async function handleRegistryToken(request, url, config, env) {
 
   if (
     config.dockerHub &&
-    !headers.has("authorization") &&
     env.DOCKER_HUB_USERNAME &&
     env.DOCKER_HUB_PAT
   ) {
