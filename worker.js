@@ -137,11 +137,13 @@ async function handleRegistryToken(request, url, config, env) {
   const headers = new Headers(request.headers);
   headers.delete("host");
 
-  if (
+  const dockerHubAuthConfigured = Boolean(
     config.dockerHub &&
     env.DOCKER_HUB_USERNAME &&
     env.DOCKER_HUB_PAT
-  ) {
+  );
+
+  if (dockerHubAuthConfigured) {
     headers.set(
       "authorization",
       "Basic " + btoa(env.DOCKER_HUB_USERNAME + ":" + env.DOCKER_HUB_PAT)
@@ -157,7 +159,16 @@ async function handleRegistryToken(request, url, config, env) {
     redirect: "follow",
   });
 
-  return copyResponse(response);
+  return copyResponse(
+    response,
+    config.dockerHub
+      ? {
+          "x-mystack-docker-hub-auth": dockerHubAuthConfigured
+            ? "configured"
+            : "missing",
+        }
+      : undefined
+  );
 }
 
 async function fetchRegistryRedirect(request, location, baseUrl) {
@@ -346,10 +357,15 @@ async function fetchGitHubPagesRedirect(request, location, previousUrl) {
   return copyResponse(response);
 }
 
-function copyResponse(response) {
+function copyResponse(response, additionalHeaders) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(additionalHeaders || {})) {
+    headers.set(name, value);
+  }
+
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers: new Headers(response.headers),
+    headers,
   });
 }

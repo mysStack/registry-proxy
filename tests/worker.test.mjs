@@ -27,6 +27,7 @@ test("Docker Hub token requests use configured Worker credentials", async () => 
     );
 
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-mystack-docker-hub-auth"), "configured");
     assert.equal(requests.length, 1);
     assert.equal(requests[0].target, "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Alibrary%2Falpine%3Apull");
     assert.equal(
@@ -63,6 +64,7 @@ test("Docker Hub token requests replace client credentials with Worker credentia
     );
 
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-mystack-docker-hub-auth"), "configured");
     assert.equal(requests.length, 1);
     assert.equal(
       requests[0].headers.get("authorization"),
@@ -92,6 +94,7 @@ test("Docker Hub token requests stay anonymous when Worker credentials are absen
     );
 
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-mystack-docker-hub-auth"), "missing");
     assert.equal(requests.length, 1);
     assert.equal(requests[0].headers.get("authorization"), null);
   } finally {
