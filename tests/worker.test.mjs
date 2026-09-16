@@ -94,9 +94,52 @@ test("Docker Hub token requests stay anonymous when Worker credentials are absen
     );
 
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get("x-mystack-docker-hub-auth"), "missing");
+    assert.equal(
+      response.headers.get("x-mystack-docker-hub-auth"),
+      "missing-username-and-pat"
+    );
     assert.equal(requests.length, 1);
     assert.equal(requests[0].headers.get("authorization"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Docker Hub token diagnostics identify a missing PAT", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => new Response("{}", { status: 200 });
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://docker.mystack.dpdns.org/token?service=registry.docker.io"),
+      { DOCKER_HUB_USERNAME: "example-user" }
+    );
+
+    assert.equal(
+      response.headers.get("x-mystack-docker-hub-auth"),
+      "missing-pat"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Docker Hub token diagnostics identify a missing username", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => new Response("{}", { status: 200 });
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://docker.mystack.dpdns.org/token?service=registry.docker.io"),
+      { DOCKER_HUB_PAT: "example-pat" }
+    );
+
+    assert.equal(
+      response.headers.get("x-mystack-docker-hub-auth"),
+      "missing-username"
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

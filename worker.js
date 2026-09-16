@@ -137,11 +137,18 @@ async function handleRegistryToken(request, url, config, env) {
   const headers = new Headers(request.headers);
   headers.delete("host");
 
+  const dockerHubUsernameConfigured = Boolean(env.DOCKER_HUB_USERNAME);
+  const dockerHubPatConfigured = Boolean(env.DOCKER_HUB_PAT);
   const dockerHubAuthConfigured = Boolean(
-    config.dockerHub &&
-    env.DOCKER_HUB_USERNAME &&
-    env.DOCKER_HUB_PAT
+    config.dockerHub && dockerHubUsernameConfigured && dockerHubPatConfigured
   );
+  const dockerHubAuthState = dockerHubAuthConfigured
+    ? "configured"
+    : !dockerHubUsernameConfigured && !dockerHubPatConfigured
+      ? "missing-username-and-pat"
+      : !dockerHubUsernameConfigured
+        ? "missing-username"
+        : "missing-pat";
 
   if (dockerHubAuthConfigured) {
     headers.set(
@@ -165,7 +172,7 @@ async function handleRegistryToken(request, url, config, env) {
       ? {
           "x-mystack-docker-hub-auth": dockerHubAuthConfigured
             ? "configured"
-            : "missing",
+            : dockerHubAuthState,
         }
       : undefined
   );
